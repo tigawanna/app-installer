@@ -2,6 +2,11 @@ name: Build
 
 # Every push builds and tries the installer on all three systems. A v* tag also
 # publishes the result as a GitHub release.
+#
+# Linux and Windows are published as soon as both pass. macOS attaches to the same
+# release afterwards, so a slow, missing or failing macOS runner never holds the
+# release up. Retry macOS with "Re-run failed jobs": it re-runs macOS and the job
+# that attaches it, nothing else.
 on:
   push:
     branches: [main]
@@ -17,107 +22,52 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
-  # V UI needs a V newer than the latest release, and changes daily, so both are
-  # pinned. Raise them together.
-  V_COMMIT: 78bf2028c0933da1a8f7c151b6b94d31e432d667
-  UI_COMMIT: c7b05b6dc2dea4757959e42176e2e79536e3d31d
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ github.ref_name }}
+  MAC_ZIP: app-installer-darwin-universal.zip
 
 jobs:
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Linux, os: ubuntu-22.04, cc: gcc }
-          - { name: Windows, os: windows-latest, cc: gcc }
-          - { name: macOS, os: macos-latest, cc: clang }
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v5
+  linux:
+    name: Linux
+    uses: ./.github/workflows/build-one.yml
+    with: { name: Linux, os: ubuntu-22.04, cc: gcc }
 
-      - name: Install X11 and OpenGL headers
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libx11-dev libxcursor-dev libxi-dev \
-            libxrandr-dev libgl1-mesa-dev libegl-dev xvfb imagemagick
+  windows:
+    name: Windows
+    uses: ./.github/workflows/build-one.yml
+    with: { name: Windows, os: windows-latest, cc: gcc }
 
-      - uses: actions/cache@v4
-        id: v
-        with:
-          path: ${{ runner.temp }}/v
-          key: v-${{ matrix.os }}-${{ env.V_COMMIT }}
-
-      - name: Build V
-        if: steps.v.outputs.cache-hit != 'true'
-        run: |
-          git clone --quiet --filter=blob:none https://github.com/vlang/v "$RUNNER_TEMP/v"
-          cd "$RUNNER_TEMP/v"
-          git checkout --quiet "$V_COMMIT"
-          if [ "$RUNNER_OS" = Windows ]; then cmd //c "makev.bat -gcc"; else make; fi
-
-      - name: Set up V and V UI
-        run: |
-          v="$RUNNER_TEMP/v"
-          modules="$RUNNER_TEMP/vmodules"
-          git clone --quiet --filter=blob:none https://github.com/vlang/ui "$modules/ui"
-          git -C "$modules/ui" checkout --quiet "$UI_COMMIT"
-          if [ "$RUNNER_OS" = Windows ]; then v=$(cygpath -w "$v"); modules=$(cygpath -w "$modules"); fi
-          echo "$v" >> "$GITHUB_PATH"
-          echo "VMODULES=$modules" >> "$GITHUB_ENV"
-
-      - name: Unit tests
-        run: v -cc ${{ matrix.cc }} test core
-
-      - name: Build
-        env:
-          REF: ${{ github.ref_name }}
-          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
-        run: |
-          version=0.0.0
-          if [ "$IS_TAG" = true ]; then version="${REF#v}"; fi
-          VERSION="$version" CC_NAME=${{ matrix.cc }} bash scripts/build.sh
-
-      - name: Install and uninstall a real app
-        run: bash scripts/smoke-test.sh
-
-      - name: Open the window and take a picture
-        run: bash scripts/screenshot.sh
-
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ${{ matrix.name }}
-          path: dist/*
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: screenshot-${{ matrix.name }}
-          path: screenshot/*
-          if-no-files-found: ignore
+  macos:
+    name: macOS
+    uses: ./.github/workflows/build-one.yml
+    with: { name: macOS, os: macos-latest, cc: clang }
 
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [linux, windows] # not macOS, on purpose
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
+          name: Linux
           path: dist
-          pattern: "[LWm]*"
-          merge-multiple: true
+      - uses: actions/download-artifact@v7
+        with:
+          name: Windows
+          path: dist
       - name: Generate checksums
         working-directory: dist
         run: sha256sum * > SHA256SUMS
+      # The websites link to the latest release's macOS file. Until this version's
+      # one is attached, offer the previous one, which updates itself. It stays out
+      # of SHA256SUMS, so installed copies do not take it for the new version.
+      - name: Carry over the previous macOS download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern "$MAC_ZIP" --dir dist || echo "There is no earlier macOS build."
       - uses: softprops/action-gh-release@v3
         with:
           name: App Installer ${{ github.ref_name }}
@@ -125,3 +75,26 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
           files: dist/*
+
+  release-macos:
+    name: Attach macOS to the release
+    needs: [macos, release] # skipped when macOS did not pass
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: macOS
+          path: dist
+      - name: Attach the files, then their checksums
+        working-directory: dist
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS --dir ..
+          # A re-run replaces the macOS lines instead of repeating them.
+          { grep -v app-installer-darwin ../SHA256SUMS; sha256sum app-installer-darwin-*; } > SHA256SUMS
+          # Checksums last: they must never list a file that is not there yet.
+          gh release upload "$TAG" app-installer-darwin-* --clobber
+          gh release upload "$TAG" SHA256SUMS --clobber

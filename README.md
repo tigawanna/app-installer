@@ -37,7 +37,7 @@ app-installer uninstall tangerine
 
 ## Build
 
-V UI changes daily and needs a recent V. `.github/workflows/build.yml` pins the commits of both that
+V UI changes daily and needs a recent V. `.github/workflows/build-one.yml` pins the commits of both that
 are known to work together.
 
 ```bash
@@ -60,9 +60,13 @@ controls. Tests: `v test core`
 
 ## Release
 
-Push a tag such as `v0.1.0`. The workflow builds all three systems, installs and removes a real app on
-each, and publishes the files with `SHA256SUMS`. Every push to `main` does the same without publishing;
-the files and a screenshot of each window are on the run's page.
+Push a tag such as `v0.1.0`. The workflow builds each system and installs and removes a real app on it.
+Linux and Windows are published with `SHA256SUMS` as soon as both pass; macOS attaches to the same release
+when it is done. If macOS fails or GitHub has no Mac free, the release stays up without it: use **Re-run
+failed jobs** to add it later. Until then the release offers the previous macOS download.
+
+Every push to `main` builds and tests without publishing; the files and a picture of each window are on the
+run's page.
 
 The Windows build is a window program, so its terminal commands work but print nothing.
 
