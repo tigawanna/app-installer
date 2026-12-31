@@ -1,0 +1,94 @@
+{
+  "self": {
+    "id": "app-installer",
+    "name": "App Installer",
+    "repo": "tigawanna/app-installer",
+    "tag_prefix": "v",
+    "public_key": "",
+    "linux": { "asset": "app-installer-linux-amd64" },
+    "windows": { "asset": "app-installer-windows-amd64.exe" },
+    "macos": { "asset": "app-installer-darwin-universal" }
+  },
+  "apps": [
+    {
+      "id": "tangerine",
+      "name": "Tangerine",
+      "summary": "Your GitHub repos and stars, on the desktop",
+      "repo": "tigawanna/tangerine",
+      "tag_prefix": "desktop-v",
+      "public_key": "uhQieAnmHJAk5kTdBIyw/mdks4QfyouQpt62f0HNvSI=",
+      "linux": {
+        "asset": "tangerine-linux-amd64",
+        "bin": "tangerine",
+        "app_id": "com.tigawanna.tangerine",
+        "wm_class": "com.tigawanna.tangerine",
+        "icon": "apps/web/public/icon.png",
+        "categories": "Development;"
+      },
+      "windows": { "asset": "tangerine-windows-amd64.exe", "dir": "Tangerine", "bin": "tangerine.exe" },
+      "macos": { "asset": "tangerine-darwin-universal.zip", "bundle": "Tangerine.app" }
+    },
+    {
+      "id": "cravfted",
+      "name": "CraVfted",
+      "summary": "Résumés, cover letters and job applications, offline-first",
+      "repo": "tigawanna/crafted",
+      "tag_prefix": "desktop-v",
+      "public_key": "",
+      "linux": {
+        "asset": "cravfted-linux-amd64",
+        "bin": "cravfted",
+        "app_id": "com.cravfted.desktop",
+        "wm_class": "com.cravfted.desktop",
+        "icon": "apps/desktop/build/appicon.png",
+        "categories": "Office;Utility;",
+        "exec_arg": "%u",
+        "url_scheme": "cravfted"
+      },
+      "windows": {
+        "asset": "cravfted-windows-amd64.exe",
+        "dir": "CraVfted",
+        "bin": "cravfted.exe",
+        "url_scheme": "cravfted"
+      },
+      "macos": { "asset": "cravfted-darwin-universal.zip", "bundle": "cravfted.app" }
+    },
+    {
+      "id": "assets-toolbox",
+      "name": "Assets Toolbox",
+      "summary": "Generate brand, social preview, Expo and store-listing assets",
+      "repo": "tigawanna/assets-toolbox",
+      "tag_prefix": "v",
+      "public_key": "QfENfSYa7a2KkUCPEZgkRlIn9goUkzuAf0vsECKk3V4=",
+      "linux": {
+        "asset": "assets-toolbox-linux-amd64",
+        "bin": "assets-toolbox",
+        "app_id": "com.tigawanna.assets-toolbox",
+        "wm_class": "assets-toolbox",
+        "icon": "apps/desktop/build/appicon.png",
+        "categories": "Graphics;Utility;"
+      },
+      "windows": { "asset": "assets-toolbox-windows-amd64.exe", "dir": "AssetsToolbox", "bin": "assets-toolbox.exe" },
+      "macos": { "asset": "assets-toolbox-darwin-universal.zip", "bundle": "assets-toolbox.app" }
+    },
+    {
+      "id": "drizzle-erd",
+      "name": "Drizzle ERD",
+      "summary": "See and edit a Drizzle schema as a diagram",
+      "repo": "tigawanna/drizzle-toolbox",
+      "tag_prefix": "erd-v",
+      "public_key": "",
+      "linux": {
+        "asset": "drizzle-erd-linux-amd64",
+        "bin": "drizzle-erd",
+        "app_id": "com.tigawanna.drizzle-erd",
+        "wm_class": "com.tigawanna.drizzle-erd",
+        "icon": "apps/erd/build/appicon.png",
+        "categories": "Development;Database;",
+        "exec_arg": "%f"
+      },
+      "windows": { "asset": "drizzle-erd-windows-amd64.exe", "dir": "Drizzle ERD", "bin": "drizzle-erd.exe" },
+      "macos": { "asset": "drizzle-erd-darwin-universal.zip", "bundle": "Drizzle ERD.app" }
+    }
+  ]
+}

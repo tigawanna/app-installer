@@ -1,0 +1,128 @@
+name: Build
+
+# Every push builds and tries the installer on all three systems. A v* tag also
+# publishes the result as a GitHub release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # V UI needs a V newer than the latest release, and changes daily, so both are
+  # pinned. Raise them together.
+  V_COMMIT: 78bf2028c0933da1a8f7c151b6b94d31e432d667
+  UI_COMMIT: c7b05b6dc2dea4757959e42176e2e79536e3d31d
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-22.04, cc: gcc }
+          - { name: Windows, os: windows-latest, cc: gcc }
+          - { name: macOS, os: macos-latest, cc: clang }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install X11 and OpenGL headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libx11-dev libxcursor-dev libxi-dev \
+            libxrandr-dev libgl1-mesa-dev libegl-dev xvfb imagemagick
+
+      - uses: actions/cache@v4
+        id: v
+        with:
+          path: ${{ runner.temp }}/v
+          key: v-${{ matrix.os }}-${{ env.V_COMMIT }}
+
+      - name: Build V
+        if: steps.v.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet --filter=blob:none https://github.com/vlang/v "$RUNNER_TEMP/v"
+          cd "$RUNNER_TEMP/v"
+          git checkout --quiet "$V_COMMIT"
+          if [ "$RUNNER_OS" = Windows ]; then cmd //c "makev.bat -gcc"; else make; fi
+
+      - name: Set up V and V UI
+        run: |
+          v="$RUNNER_TEMP/v"
+          modules="$RUNNER_TEMP/vmodules"
+          git clone --quiet --filter=blob:none https://github.com/vlang/ui "$modules/ui"
+          git -C "$modules/ui" checkout --quiet "$UI_COMMIT"
+          if [ "$RUNNER_OS" = Windows ]; then v=$(cygpath -w "$v"); modules=$(cygpath -w "$modules"); fi
+          echo "$v" >> "$GITHUB_PATH"
+          echo "VMODULES=$modules" >> "$GITHUB_ENV"
+
+      - name: Unit tests
+        run: v -cc ${{ matrix.cc }} test core
+
+      - name: Build
+        env:
+          REF: ${{ github.ref_name }}
+          IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          version=0.0.0
+          if [ "$IS_TAG" = true ]; then version="${REF#v}"; fi
+          VERSION="$version" CC_NAME=${{ matrix.cc }} bash scripts/build.sh
+
+      - name: Install and uninstall a real app
+        run: bash scripts/smoke-test.sh
+
+      - name: Screenshot of the window
+        continue-on-error: true
+        run: bash scripts/screenshot.sh
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: screenshot-${{ matrix.name }}
+          path: screenshot/*
+          if-no-files-found: ignore
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          pattern: "[LWm]*"
+          merge-multiple: true
+      - name: Generate checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: App Installer ${{ github.ref_name }}
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: dist/*
