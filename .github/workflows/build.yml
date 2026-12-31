@@ -86,8 +86,7 @@ jobs:
       - name: Install and uninstall a real app
         run: bash scripts/smoke-test.sh
 
-      - name: Screenshot of the window
-        continue-on-error: true
+      - name: Open the window and take a picture
         run: bash scripts/screenshot.sh
 
       - uses: actions/upload-artifact@v6

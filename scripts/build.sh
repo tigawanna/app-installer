@@ -44,9 +44,13 @@ PLIST
     ditto -c -k --keepParent "$app" dist/app-installer-darwin-universal.zip # the first download
     ;;
   *)
+    # Direct3D works on every Windows PC. OpenGL, V's default, needs a graphics
+    # driver, so the window would crash on virtual machines and fresh installs.
+    flags+=(-d sokol_d3d11)
     v "${flags[@]}" -cflags '-Os -static' -subsystem windows -o dist/app-installer-windows-amd64.exe .
     v "${flags[@]}" -cflags '-Os -static' -subsystem console -o bin/app-installer.exe .
     strip dist/app-installer-windows-amd64.exe
+    rm -f dist/*.manifest # V's long-path setting, which only works beside the program
     ;;
 esac
 ls -l dist
