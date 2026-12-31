@@ -3,6 +3,29 @@
 One small program that installs, updates and removes the tigawanna desktop apps. It is written in V
 with [V UI](https://github.com/vlang/ui): no webview, no GTK, about 3.4 MB on Linux.
 
+## Download
+
+| System | File |
+| --- | --- |
+| Windows | [app-installer-windows-amd64.exe](https://github.com/tigawanna/app-installer/releases/latest/download/app-installer-windows-amd64.exe) |
+| macOS (Intel and Apple silicon) | [app-installer-darwin-universal.zip](https://github.com/tigawanna/app-installer/releases/latest/download/app-installer-darwin-universal.zip) |
+| Linux (x86-64) | [app-installer-linux-amd64](https://github.com/tigawanna/app-installer/releases/latest/download/app-installer-linux-amd64) |
+
+### Open it the first time
+
+The files are not signed with a paid Windows or Apple certificate, so both systems ask first.
+
+- **Windows:** if SmartScreen appears, choose **More info**, then **Run anyway**.
+- **macOS:** unzip it and open it once. When macOS blocks it, go to **System Settings → Privacy &
+  Security** and choose **Open Anyway**.
+- **Linux:** make it executable, then run it:
+
+  ```bash
+  chmod +x ~/Downloads/app-installer-linux-amd64 && ~/Downloads/app-installer-linux-amd64
+  ```
+
+## Use
+
 Run it to open the window, or use it from a terminal:
 
 ```bash

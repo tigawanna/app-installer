@@ -640,6 +640,10 @@ fn (w &Window) activity() string {
 	if w.rows.any(it.busy == 'Checking') {
 		return 'Checking for updates…'
 	}
-	folder := core.install_dir(w.rows[0].app.target()).replace(os.home_dir(), '~')
+	mut folder := core.install_dir(w.rows[0].app.target())
+	$if windows {
+		folder = os.dir(folder) // each app has its own folder in there
+	}
+	folder = folder.replace(os.home_dir(), '~')
 	return '${core.platform_name()} · apps go in ${folder}'
 }
